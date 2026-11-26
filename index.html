@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#070d18">
+<meta name="description" content="Kelimece — 6 denemede 5 harfli gizli Türkçe kelimeyi bul. Türkçe Wordle oyunu.">
+<!-- Kelime havuzu: TDK tabanlı 5 harfli Türkçe kelime listesi (GrandSir/Turkish-Wordlist) -->
+<title>Kelimece — Türkçe Kelime Oyunu</title>
+<style>
+  :root{
+    --bg:#070d18;
+    --text:#e8eef7;
+    --muted:#8fa3bd;
+    --line:#223047;
+    --line-strong:#40546f;
+    --green:#2fbf71;
+    --green-light:#4ade8a;
+    --yellow:#e2b33c;
+    --yellow-light:#f3ca5e;
+    --gray:#26313f;
+    --accent:#6ee7b7;
+    --tile:clamp(42px, min(9.5vw, 8vh), 62px);
+    --gap:clamp(5px, 1.2vw, 8px);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  html{color-scheme:dark}
+  body{
+    margin:0;
+    min-height:100vh;
+    min-height:100dvh;
+    height:100vh;
+    height:100dvh;
+    overflow:hidden;
+    padding:max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+    font-family:"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(900px 620px at 12% -12%, rgba(47,191,113,.16), transparent 60%),
+      radial-gradient(820px 520px at 112% 112%, rgba(226,179,60,.12), transparent 58%),
+      var(--bg);
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+    display:flex;
+    justify-content:center;
+  }
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    background-image:
+      linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px);
+    background-size:46px 46px;
+    mask-image:radial-gradient(circle at 50% 42%, #000 0%, transparent 76%);
+    -webkit-mask-image:radial-gradient(circle at 50% 42%, #000 0%, transparent 76%);
+    z-index:0;
+  }
+  .app{
+    position:relative;
+    z-index:1;
+    width:100%;
+    max-width:600px;
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:space-between;
+    gap:2px;
+    animation:fadeUp .45s ease both;
+  }
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ---------- Üst çubuk ---------- */
+  .topbar{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:2px 2px 6px;
+    flex:0 0 auto;
+  }
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-mark{display:flex;gap:3px;flex:0 0 auto}
+  .mini{
+    width:16px;height:16px;border-radius:4px;
+    display:grid;place-items:center;
+    font-size:9px;font-weight:900;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
+  }
+  .mini.g{background:var(--green);color:#04170d}
+  .mini.y{background:var(--yellow);color:#211803}
+  .mini.d{background:#3a4759;color:#cbd5e1}
+  .brand-text{
+    display:flex;align-items:flex-start;gap:4px;
+    font-weight:800;
+    font-size:clamp(14px,4vw,17px);
+    letter-spacing:.18em;
+    white-space:nowrap;
+  }
+  .badge{
+    font-size:9px;line-height:1;letter-spacing:0;
+    color:var(--accent);
+    background:rgba(110,231,183,.12);
+    border:1px solid rgba(110,231,183,.3);
+    border-radius:5px;
+    padding:2px 4px;
+    margin-top:-2px;
+  }
+  .top-actions{display:flex;gap:6px;flex:0 0 auto}
+  .icon-btn{
+    width:36px;height:36px;
+    display:grid;place-items:center;
+    border:1px solid rgba(255,255,255,.1);
+    border-radius:10px;
+    background:rgba(255,255,255,.04);
+    color:var(--muted);
+    font:inherit;font-size:15px;font-weight:800;
+    cursor:pointer;
+    transition:background .15s,color .15s,transform .1s;
+    padding:0;
+  }
+  .icon-btn:hover{background:rgba(255,255,255,.085);color:var(--text)}
+  .icon-btn:active{transform:scale(.94)}
+  .icon-btn svg{display:block}
+
+  /* ---------- Tahta ---------- */
+  .stage{
+    flex:1 1 auto;
+    min-height:0;
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    padding:2px 0;
+  }
+  .board{
+    display:grid;
+    grid-template-columns:repeat(5, var(--tile));
+    grid-template-rows:repeat(6, var(--tile));
+    gap:var(--gap);
+    perspective:900px;
+  }
+  .tile{
+    width:var(--tile);
+    height:var(--tile);
+    display:grid;
+    place-items:center;
+    border:2px solid var(--line);
+    border-radius:10px;
+    background:rgba(255,255,255,.022);
+    color:var(--text);
+    font-size:calc(var(--tile) * .48);
+    font-weight:800;
+    line-height:1;
+    letter-spacing:.02em;
+    backface-visibility:hidden;
+    transform-style:preserve-3d;
+    transition:border-color .12s ease, background .12s ease, color .12s ease;
+  }
+  .tile.filled{border-color:var(--line-strong);background:rgba(255,255,255,.05)}
+  .tile.pop{animation:pop .14s ease}
+  .tile.correct{
+    background:linear-gradient(180deg,var(--green-light),#1f9f60);
+    border-color:transparent;
+    color:#04150c;
+    box-shadow:0 6px 18px rgba(47,191,113,.24);
+  }
+  .tile.present{
+    background:linear-gradient(180deg,var(--yellow-light),#c99722);
+    border-color:transparent;
+    color:#211803;
+    box-shadow:0 6px 18px rgba(226,179,60,.17);
+  }
+  .tile.absent{
+    background:var(--gray);
+    border-color:transparent;
+    color:#8fa0b5;
+  }
+  .tile.flip{animation:flip .5s ease both}
+  .tile.shake{animation:shake .4s ease}
+  @keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.09)}100%{transform:scale(1)}}
+  @keyframes flip{
+    0%{transform:rotateX(0deg)}
+    49.9%{transform:rotateX(90deg)}
+    50%{transform:rotateX(90deg)}
+    100%{transform:rotateX(0deg)}
+  }
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-6px)}
+    40%{transform:translateX(6px)}
+    60%{transform:translateX(-4px)}
+    80%{transform:translateX(4px)}
+  }
+  .feedback{
+    min-height:18px;
+    font-size:12px;
+    font-weight:600;
+    letter-spacing:.02em;
+    color:var(--muted);
+    text-align:center;
+    transition:color .2s;
+  }
+
+  /* ---------- Klavye ---------- */
+  .keyboard{
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    flex:0 0 auto;
+    padding-bottom:2px;
+  }
+  .key-row{display:flex;gap:5px;justify-content:center}
+  .key-row:nth-child(2){padding:0 4.5%}
+  .key{
+    flex:1 1 0;
+    min-width:0;
+    max-width:46px;
+    height:clamp(40px, 6vh, 50px);
+    display:grid;
+    place-items:center;
+    border:1px solid rgba(255,255,255,.055);
+    border-radius:8px;
+    background:linear-gradient(180deg,#2b384a,#232e3e);
+    color:var(--text);
+    font:inherit;
+    font-weight:700;
+    font-size:clamp(11px,3vw,14px);
+    cursor:pointer;
+    touch-action:manipulation;
+    transition:background .12s,color .12s,transform .08s;
+    padding:0;
+  }
+  .key:hover{background:linear-gradient(180deg,#34445a,#2a3749)}
+  .key:active{transform:translateY(1px) scale(.97)}
+  .key.wide{flex:1.5 1 0;max-width:68px;font-size:10px;letter-spacing:.06em}
+  .key.correct{background:linear-gradient(180deg,var(--green-light),#1f9f60);color:#04150c;border-color:transparent}
+  .key.present{background:linear-gradient(180deg,var(--yellow-light),#c99722);color:#211803;border-color:transparent}
+  .key.absent{background:#1a2330;color:#5d6e85;border-color:transparent}
+  .key.absent:hover{background:#1e2937}
+
+  .footer{
+    width:100%;
+    display:flex;
+    justify-content:center;
+    gap:7px;
+    padding:5px 0 0;
+    font-size:10px;
+    font-weight:600;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:#52657e;
+    flex:0 0 auto;
+  }
+  .footer .dot{opacity:.5}
+
+  /* ---------- Modallar ---------- */
+  .overlay{
+    position:fixed;
+    inset:0;
+    z-index:50;
+    display:grid;
+    place-items:center;
+    padding:20px;
+    background:rgba(3,7,14,.74);
+    backdrop-filter:blur(9px);
+    -webkit-backdrop-filter:blur(9px);
+    animation:fadeIn .2s ease;
+  }
+  .overlay[hidden]{display:none}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .modal{
+    position:relative;
+    width:min(92vw,420px);
+    max-height:88vh;
+    max-height:88dvh;
+    overflow-y:auto;
+    padding:24px;
+    border:1px solid rgba(255,255,255,.1);
+    border-radius:22px;
+    background:linear-gradient(180deg,rgba(21,32,50,.99),rgba(10,17,30,.99));
+    box-shadow:0 30px 80px rgba(0,0,0,.58);
+    animation:modalIn .3s cubic-bezier(.2,.9,.25,1.08) both;
+  }
+  @keyframes modalIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+  .modal-x{
+    position:absolute;
+    top:12px;right:12px;
+    width:32px;height:32px;
+    border:none;border-radius:9px;
+    background:rgba(255,255,255,.06);
+    color:var(--muted);
+    font:inherit;font-size:20px;line-height:1;
+    cursor:pointer;
+  }
+  .modal-x:hover{background:rgba(255,255,255,.11);color:var(--text)}
+  .modal-title{
+    margin:0 0 8px;
+    font-size:22px;
+    letter-spacing:-.01em;
+  }
+  .modal-lead{
+    margin:0 0 18px;
+    color:var(--muted);
+    font-size:13.5px;
+    line-height:1.5;
+  }
+  .rule-list{display:flex;flex-direction:column;gap:12px;margin:0 0 18px}
+  .rule{display:flex;align-items:center;gap:12px}
+  .rule b{display:block;font-size:13px;margin-bottom:2px}
+  .rule small{display:block;color:var(--muted);font-size:11.5px;line-height:1.4}
+  .legend-tile{
+    flex:0 0 auto;
+    width:36px;height:36px;
+    display:grid;place-items:center;
+    border-radius:9px;
+    font-size:16px;font-weight:800;
+    border:2px solid var(--line);
+  }
+  .legend-tile.correct{background:linear-gradient(180deg,var(--green-light),#1f9f60);border-color:transparent;color:#04150c}
+  .legend-tile.present{background:linear-gradient(180deg,var(--yellow-light),#c99722);border-color:transparent;color:#211803}
+  .legend-tile.absent{background:var(--gray);border-color:transparent;color:#8fa0b5}
+  .tip{
+    padding:12px 14px;
+    border:1px solid rgba(110,231,183,.16);
+    border-radius:12px;
+    background:rgba(110,231,183,.055);
+    color:#b9c9da;
+    font-size:12px;
+    line-height:1.55;
+  }
+  .tip b{color:var(--accent)}
+  .modal-foot{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-top:20px;
+  }
+  .pool{font-size:10.5px;color:#61748d;line-height:1.4}
+  .btn{
+    border:1px solid rgba(255,255,255,.13);
+    border-radius:11px;
+    background:rgba(255,255,255,.055);
+    color:var(--text);
+    padding:11px 16px;
+    font:inherit;
+    font-size:13px;
+    font-weight:700;
+    cursor:pointer;
+    transition:filter .15s,background .15s,transform .1s;
+    white-space:nowrap;
+  }
+  .btn:hover{filter:brightness(1.1);background:rgba(255,255,255,.09)}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{
+    background:linear-gradient(180deg,var(--green-light),#22a862);
+    border-color:transparent;
+    color:#04170d;
+    box-shadow:0 8px 22px rgba(47,191,113,.28);
+  }
+
+  /* ---------- İstatistik ---------- */
+  .stats-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+    margin:16px 0 22px;
+  }
+  .stat{
+    padding:11px 4px;
+    border:1px solid rgba(255,255,255,.07);
+    border-radius:12px;
+    background:rgba(255,255,255,.04);
+    text-align:center;
+  }
+  .stat b{display:block;font-size:22px;line-height:1.15;color:#f4f8fd}
+  .stat span{display:block;margin-top:3px;font-size:9px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .sub-title{
+    margin:0 0 10px;
+    font-size:11px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .dist-list{display:flex;flex-direction:column;gap:6px}
+  .dist-row{display:grid;grid-template-columns:12px 1fr 22px;align-items:center;gap:8px;font-size:11.5px;color:var(--muted)}
+  .dist-track{height:20px;border-radius:4px;background:rgba(255,255,255,.04);overflow:hidden}
+  .dist-bar{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#2fbf71,#4ade8a);transition:width .5s ease}
+  .dist-c{text-align:right;font-variant-numeric:tabular-nums;color:#b9c9da}
+
+  /* ---------- Sonuç ---------- */
+  .result-modal{text-align:center;padding-top:30px}
+  .result-emoji{font-size:44px;line-height:1;margin-bottom:8px;filter:drop-shadow(0 8px 20px rgba(0,0,0,.35))}
+  .result-modal .modal-title{margin-bottom:6px}
+  .result-text{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5}
+  .answer-label{font-size:9.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#61748d;margin-bottom:8px}
+  .answer-tiles{display:flex;justify-content:center;gap:6px;margin-bottom:22px}
+  .at{
+    width:44px;height:44px;
+    display:grid;place-items:center;
+    border-radius:10px;
+    background:linear-gradient(180deg,var(--green-light),#1f9f60);
+    color:#04150c;
+    font-size:20px;font-weight:800;
+    box-shadow:0 6px 18px rgba(47,191,113,.22);
+  }
+  .result-actions{display:flex;gap:8px;justify-content:center}
+  .result-actions .btn{flex:1}
+
+  /* ---------- Toast & konfeti ---------- */
+  .toast{
+    position:fixed;
+    left:50%;
+    bottom:calc(22px + env(safe-area-inset-bottom));
+    z-index:80;
+    transform:translate(-50%, 16px);
+    max-width:88vw;
+    padding:10px 16px;
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:12px;
+    background:#111c2d;
+    color:#eef5fd;
+    font-size:12.5px;
+    font-weight:600;
+    text-align:center;
+    box-shadow:0 16px 40px rgba(0,0,0,.45);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .2s, transform .2s;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .confetti{position:fixed;inset:0;z-index:70;pointer-events:none;overflow:hidden}
+  .confetti i{
+    position:absolute;
+    top:-16px;
+    display:block;
+    border-radius:2px;
+    animation:fall linear forwards;
+  }
+  @keyframes fall{
+    0%{transform:translateY(0) rotate(0deg);opacity:1}
+    100%{transform:translateY(112vh) rotate(760deg);opacity:.85}
+  }
+
+  /* ---------- Küçük ekranlar ---------- */
+  @media (max-height:700px){
+    :root{--tile:clamp(38px, 7.4vh, 56px)}
+    .key{height:clamp(36px, 5.6vh, 46px)}
+    .feedback{min-height:16px;font-size:11px}
+    .footer{display:none}
+    .modal{padding:20px}
+  }
+  @media (max-height:560px){
+    :root{--tile:clamp(31px, 7vh, 44px);--gap:4px}
+    .key{height:34px;font-size:10px}
+    .key.wide{font-size:9px}
+    .brand-text{font-size:12px}
+    .mini{width:14px;height:14px;font-size:8px}
+    .icon-btn{width:32px;height:32px}
+    .feedback{display:none}
+    .topbar{padding-bottom:3px}
+  }
+  @media (max-width:370px){
+    .key-row{gap:4px}
+    .brand-text{letter-spacing:.12em}
+    .brand{gap:7px}
+    .top-actions{gap:4px}
+    .icon-btn{width:33px;height:33px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{
+      animation-duration:.01ms !important;
+      animation-iteration-count:1 !important;
+      transition-duration:.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<noscript>
+  <div style="position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:#070d18;color:#e8eef7;font:16px/1.5 'Segoe UI',system-ui,sans-serif;padding:24px;text-align:center">
+    Bu oyunu oynamak için tarayıcında JavaScript'i etkinleştirmen gerekiyor.
+  </div>
+</noscript>
+<div class="app" aria-label="Kelimece oyunu">
+  <header class="topbar">
+    <div class="brand" aria-label="Kelimece, Türkçe kelime oyunu">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="mini g">K</span><span class="mini y">E</span><span class="mini d">L</span>
+      </div>
+      <div class="brand-text">KELİMECE <span class="badge">5</span></div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="helpBtn" type="button" title="Nasıl oynanır?" aria-label="Nasıl oynanır?">?</button>
+      <button class="icon-btn" id="statsBtn" type="button" title="İstatistikler" aria-label="İstatistikler">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 20V10M12 20V4M19 20v-7"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="newBtn" type="button" title="Yeni oyun" aria-label="Yeni oyun">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 11a8 8 0 1 0-2.35 6.35"/>
+          <path d="M20 4.5V11h-6.5"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="board" id="board" role="grid" aria-label="6 satır, 5 sütunlu tahmin tahtası"></div>
+    <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+  </main>
+
+  <div class="keyboard" id="keyboard" aria-label="Türkçe ekran klavyesi"></div>
+
+  <footer class="footer">
+    <span id="wordCount"></span><span class="dot">•</span><span>6 deneme</span>
+  </footer>
+</div>
+
+<!-- Yardım -->
+<div class="overlay" id="helpOverlay" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <button class="modal-x" type="button" data-close aria-label="Kapat">×</button>
+    <h2 class="modal-title" id="helpTitle">Nasıl Oynanır?</h2>
+    <p class="modal-lead">6 denemede 5 harfli gizli Türkçe kelimeyi bul.</p>
+    <div class="rule-list">
+      <div class="rule">
+        <span class="legend-tile correct">A</span>
+        <div><b>Doğru harf, doğru yer</b><small>Yeşil: harf kelimede var ve tam yerinde.</small></div>
+      </div>
+      <div class="rule">
+        <span class="legend-tile present">R</span>
+        <div><b>Doğru harf, yanlış yer</b><small>Sarı: harf kelimede var, ama başka yerde.</small></div>
+      </div>
+      <div class="rule">
+        <span class="legend-tile absent">I</span>
+        <div><b>Kelimeye dahil değil</b><small>Gri: harf gizli kelimede hiç yok.</small></div>
+      </div>
+    </div>
+    <div class="tip">
+      <b>İpucu:</b> Aynı harf birden fazla geçebilir. Her tahmin geçerli bir Türkçe kelime olmalı.
+      Türkçe karakterler (ç, ğ, ı, i, ö, ş, ü) için ekran klavyesini kullanabilirsin.
+    </div>
+    <div class="modal-foot">
+      <span class="pool" id="poolInfo"></span>
+      <button class="btn primary" type="button" data-close>Anladım</button>
+    </div>
+  </section>
+</div>
+
+<!-- İstatistik -->
+<div class="overlay" id="statsOverlay" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <button class="modal-x" type="button" data-close aria-label="Kapat">×</button>
+    <h2 class="modal-title" id="statsTitle">İstatistikler</h2>
+    <div class="stats-grid" id="statsGrid"></div>
+    <h3 class="sub-title">Tahmin dağılımı</h3>
+    <div class="dist-list" id="distList"></div>
+    <div class="modal-foot">
+      <span class="pool">Seri, üst üste kazandığın oyunlarda artar.</span>
+      <button class="btn primary" type="button" data-close>Kapat</button>
+    </div>
+  </section>
+</div>
+
+<!-- Sonuç -->
+<div class="overlay" id="resultOverlay" hidden>
+  <section class="modal result-modal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="result-emoji" id="resultEmoji" aria-hidden="true">🎉</div>
+    <h2 class="modal-title" id="resultTitle">Harika!</h2>
+    <p class="result-text" id="resultText"></p>
+    <div class="answer-label">Gizli kelime</div>
+    <div class="answer-tiles" id="answerTiles" aria-label="Gizli kelime"></div>
+    <div class="result-actions">
+      <button class="btn" id="shareBtn" type="button">Sonucu Paylaş</button>
+      <button class="btn primary" id="playAgainBtn" type="button">Yeni Kelime</button>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="confetti" id="confetti" aria-hidden="true"></div>
+
+<script>
+/* =========================================================
+   KELİMECE — 5 harfli Türkçe kelime oyunu
+   Tek dosya, harici bağımlılık yok.
+   ========================================================= */
+const ANSWERS = ["abone","acele","adres","ahlak","ahşap","akşam","alarm","alkış","altın","ampul","araba","arıza","asker","aslan","atlas","avize","ayran","bacak","bahar","bahçe","bakır","bakış","balık","balon","banka","banyo","baraj","basit","başak","batak","bayan","bayat","bebek","beden","bekçi","belge","belli","benek","beyaz","beyin","bilgi","bilim","binek","birim","bitki","böcek","bölge","bölüm","börek","buket","bulut","burun","buzul","bütçe","bütün","büyük","cadde","cahil","canlı","ceket","cevap","ceviz","cezve","cimri","civar","coşku","cumba","çabuk","çadır","çakal","çakıl","çalgı","çamur","çanta","çarşı","çatal","çavuş","çelik","çeşme","çevre","çiçek","çilek","çimen","çizgi","çoban","çocuk","çoğul","çorap","çorba","çukur","çuval","dalga","damat","damla","darbe","davet","davul","değer","değil","delil","demet","demir","deniz","deste","devir","devre","dilek","dilim","direk","doğru","dokuz","dolap","dolgu","dosya","dövme","dövüş","duvar","duygu","düdük","düğme","düğün","dümen","dünya","düzey","ekmek","ekran","eksen","eksik","emlak","engel","enkaz","erkek","erken","erzak","esans","eşarp","etkin","evlat","evren","evvel","fakat","fakir","fayda","fazla","fedai","fener","fıkra","fidan","figür","fikir","filiz","fişek","forum","fosil","galip","gamze","garaj","garip","gazoz","gedik","gelin","gelir","gider","giriş","gitar","giysi","gizem","gizli","gonca","göğüs","gölge","gönül","görev","görgü","görüş","gözde","gübre","gülüş","gümüş","günah","güneş","güven","güzel","haber","hafta","halka","hamak","hamal","hamur","hangi","hanım","haram","hasat","hasır","hasta","hatta","havlu","havuz","hayal","hayat","hayır","hazır","hedef","helva","hesap","heybe","heyet","hızlı","hilal","hindi","hisse","hitap","hokka","horoz","hödük","hukuk","hurma","huzur","hücre","hüküm","hüner","hüzün","ıslak","ihtar","iklim","ikram","iksir","ilave","ilham","imkan","inanç","infaz","insaf","insan","iplik","irade","irmik","istek","istif","işlem","ithal","iyice","jeton","jilet","kabak","kabin","kabuk","kabul","kaçak","kaçış","kader","kadın","kadro","kafes","kağıt","kahve","kaide","kalem","kalın","kalıp","kamış","kanal","kanat","kanca","kanun","kapak","karar","karga","kargo","karın","karlı","karma","kasap","kasım","kaşık","kavak","kaval","kavga","kavun","kayak","kayık","kayın","kayıp","kayış","kazak","kazan","kebap","kefal","kekik","kelam","keman","kemer","kemik","kenar","kendi","kepçe","kepek","kesik","kesim","kesin","kesir","keşif","keşiş","kılıç","kılıf","kıyma","kızak","kibar","kiler","kilim","kilit","kimya","kiraz","kirli","kitap","kitle","klima","kobra","kolye","konak","konuk","konum","kopuk","kopya","korku","koyun","köfte","kömür","köpek","köprü","kredi","kubbe","kucak","kuduz","kukla","kulis","kumaş","kumru","kupon","kural","kurgu","kurul","kurum","kuşak","kuşku","kutup","kuzey","küçük","küflü","küfür","künye","kürek","kütle","küvet","lamba","leğen","lehçe","lehim","lider","liman","limon","lisan","liste","litre","lodos","lokal","lüfer","lütuf","madde","maden","makam","makas","maket","makul","manav","manda","manto","marul","masal","maske","matem","mayın","mayıs","mecaz","mecra","medya","mekan","mekik","melek","memur","merak","merci","mesai","mesaj","metin","metot","metre","mevki","meyil","meyve","mezar","mezun","mısır","midye","milat","mimar","minik","misal","miyav","model","modem","moral","motif","motor","mutlu","mühür","müzik","nabız","nakil","nakit","nasıl","nasip","nazar","nazik","nefes","nefis","neyse","nezle","nikah","ninni","nişan","nohut","nokta","noter","nüfus","nüsha","oğlan","olgun","opera","organ","orman","ortak","ölçek","öneri","önlük","ördek","örnek","özgür","özlem","paket","palto","pamuk","panel","panik","papaz","parça","parti","pasta","pazar","pazen","perde","peron","peruk","peşin","pınar","pilav","pilot","pişik","piyaz","plaza","polen","polis","pompa","posta","poşet","potin","prens","proje","prova","pudra","radar","radyo","rahat","rahip","rakam","raket","rakip","ralli","rampa","rapor","reçel","refah","rehin","rejim","resif","resim","resmi","revir","reyon","ritim","robot","roman","rötar","rugan","rulet","rutin","sabah","sabır","sabun","sadık","safir","safra","sahip","sahne","sakal","sakat","sakız","sakin","saksı","salak","salam","salça","salon","saman","samur","sanal","sanat","sancı","sanık","saray","sarma","satır","satış","savaş","savcı","sebat","sebep","sebze","seçim","sedef","sedir","sefer","sefil","seher","sekiz","selam","selvi","semer","semiz","senet","serap","serçe","serin","servi","sevap","sevda","sevgi","seyir","seyis","sezgi","sıcak","sıfat","sıfır","sınav","sınıf","sınır","sırık","sihir","silah","silgi","silik","simge","simit","sinek","sinir","siper","sirke","sitem","sivil","sivri","siyah","sofra","soğan","soğuk","sokak","soluk","somun","sonar","sonra","sorun","soyut","söğüt","sönük","subay","sucuk","sunak","sunta","suret","susam","susuz","sülük","süngü","sürat","sürgü","sürme","süslü","şafak","şahıs","şahin","şapel","şapka","şarap","şarkı","şayet","şebek","şehir","şehit","şeker","şekil","şeref","şerit","şimdi","şirin","şoför","şölen","şurup","şüphe","tabak","taban","tablo","tabur","tabut","tahıl","tahin","tahta","takas","takım","takip","takke","takoz","talan","talaş","talep","talih","talim","tamam","tango","tanık","tanım","tarak","tarım","tarif","tarih","tartı","tasma","tatlı","tavan","tavır","tavla","tavuk","tayfa","tayin","tekel","tekil","tekir","tekne","telaş","telif","telve","temas","temel","temiz","tempo","tenis","tenor","tepki","tepsi","teras","terzi","tesir","tesis","tetik","tıbbi","tıkaç","tohum","tokat","tonaj","topaç","torba","torna","tortu","tören","trafo","tufan","tulum","tunik","turba","turne","turşu","tutam","tutku","tuzak","tüfek","tünel","türbe","tüzük","uçkur","ukala","unsur","utanç","uygar","uygun","uzman","ünite","ünsüz","ürkek","üslup","üstat","üstün","üzgün","vahşi","vakit","valiz","vapur","varis","vatan","vekil","verem","vergi","vezir","vezne","video","viraj","viran","virüs","viski","vişne","vites","vizon","vücut","yağış","yağma","yakın","yakış","yakut","yalan","yalın","yamaç","yaman","yamuk","yanak","yanık","yanıt","yapay","yarar","yarım","yarın","yarış","yasak","yasal","yaşam","yatak","yatay","yatık","yavaş","yavru","yayık","yayla","yazar","yazgı","yazık","yazın","yedek","yeğen","yelek","yemek","yemin","yeşil","yeter","yığın","yıkım","yılan","yiğit","yirmi","yoğun","yoksa","yokuş","yonca","yorum","yosun","yudum","yufka","yular","yumak","yumru","yunus","yürek","yüzey","yüzük","zafer","zalim","zamir","zamlı","zarif","zayıf","zebra","zemin","zerre","zihin","zikir","zinde","zirve","ziyan","zorba","zorlu","zurna","zümre","züppe"];
+const VALID_WORDS = ["abacı","abadi","abalı","abani","abaşo","abdal","abece","abide","abiye","ablak","abone","abraş","abril","abuli","acaba","acele","acemi","aceze","acıca","acılı","acıma","acibe","acube","acuze","açgöz","açıcı","açlık","açmak","açmaz","açval","adale","adalı","adama","adese","adına","adres","adsız","afaki","afazi","afife","afili","afişe","afoni","afsun","aftos","afyon","agami","agora","agraf","ağcık","ağılı","ağmak","ağnam","ağraz","ağyar","ahali","ahbap","ahcar","ahenk","ahfat","ahize","ahlaf","ahlak","ahlat","ahmak","ahraz","ahşap","ahval","aidat","ajans","ajite","akabe","akait","akaju","akala","akbaş","akçıl","akdut","akemi","akıcı","akide","akkor","akkuş","aklan","aklen","aklık","akmak","akman","akmaz","akont","akort","akpas","akran","akrep","aksak","aksam","aksan","akson","akşam","akşın","aktar","aktif","aktör","akvam","alaca","alaka","alarm","alaza","albay","albüm","alçak","aleni","aleyh","algın","alıcı","alize","alkan","alkım","alkış","alkil","alkol","allah","allak","allem","allık","almaç","almak","almaş","alnaç","altes","altık","altın","altız","altlı","alyan","alyon","amade","ambar","amber","amele","amigo","amorf","amper","ampir","ampul","amudi","anaca","analı","anane","ancak","andaç","andıç","andık","andız","anele","anemi","angıç","angın","angut","anide","anime","anjin","anket","anlak","anlam","anlık","anmak","anons","ansız","anten","antet","antik","antlı","antre","anüri","anyon","apacı","apiko","aplik","aport","apoşi","apotr","apsis","aptal","araba","aracı","araka","arama","arazi","ardak","ardıç","ardıl","arena","argaç","argın","argıt","argon","arıcı","arıza","arızi","arife","ariya","ariza","arkaç","arkıt","arkoz","armut","armuz","aroma","arpçı","arpej","arsız","arşın","arşiv","artçı","arter","artık","artım","artın","artış","artma","asabi","ashap","asılı","aside","asist","askat","asker","asklı","aslan","aslen","aslık","asmak","aspur","astar","astat","astım","astik","asude","asyön","aşağı","aşama","aşari","aşevi","aşıcı","aşılı","aşırı","aşina","aşkın","aşlık","aşmak","aşure","atama","atari","ataşe","atfen","atıcı","atılı","atlas","atlet","atmak","atmık","avans","avara","avare","avdet","avene","avize","avlak","avrat","avret","avunç","avurt","aydın","ayevi","aygın","aygır","aygıt","ayıcı","aylak","aylık","aymak","aymaz","aynaz","aynen","ayraç","ayran","ayrıç","ayrık","ayrım","ayrıt","aysar","aysız","ayvan","ayvaz","ayyar","ayyaş","ayyuk","azade","azami","azgın","azılı","azize","azlık","azmak","azman","aznif","azoik","azvay","babaç","bacak","baççı","badas","badat","badem","badıç","badik","badya","bagaj","baget","bağan","bağcı","bağda","bağıl","bağım","bağın","bağır","bağış","bağıt","bağlı","bahar","bahçe","bahir","bahis","bahri","bakaç","bakam","bakan","bakım","bakır","bakış","bakir","bakla","bakma","balar","balat","balcı","baldo","balet","balık","baliğ","balkı","ballı","balon","baloz","balta","balya","bambu","bamya","banak","banal","banço","bando","banka","banko","banma","banyo","baraj","barak","baran","barba","barcı","barça","barda","bardo","barem","baret","barış","barit","bariz","barka","barok","baron","barut","basak","basar","basen","basık","basım","basın","basış","basil","basit","baskı","basma","basso","bastı","basur","basya","başak","başat","başçı","başka","başlı","başta","batak","batar","batık","batıl","batın","batış","batik","batkı","batma","batöz","batur","bavcı","bavlı","bavul","bayan","bayat","bayır","bayma","bayrı","bazal","bazen","bazik","bazit","bebek","becet","bedel","beden","bedii","bedik","bedir","bedük","begüm","beher","behey","behre","bekar","bekas","bekçi","bekri","belce","belde","belek","belen","beleş","belge","belgi","beliğ","belik","belit","belki","belli","bemol","bence","benci","bende","benek","bengi","beniz","benli","berat","beril","berri","besin","beste","beşer","beşik","beşiz","beşli","beşme","beşon","beter","betik","betim","beton","beyan","beyaz","beyin","beyit","beyzi","bezci","bezek","bezen","bezgi","bezik","bezir","bezme","bezsi","bıcıl","bıçak","bıçık","bıçkı","bıdık","bıkış","bıkma","bıyık","bızır","biber","biblo","bicik","biçem","biçim","biçiş","biçki","biçme","bidar","bidat","bidon","bihuş","bikes","bikir","bilar","bilek","bilet","bilge","bilgi","bilim","bilir","biliş","bilme","bilye","bindi","binek","biner","bingi","biniş","binit","binme","biraz","birci","birer","birey","birim","birli","birun","bişek","bitap","bitek","bitey","bitik","bitim","bitiş","bitki","bitli","bitme","bitüm","biyel","bizar","bizce","bizde","bizon","bloke","bobin","bocuk","boduç","bodur","boğak","boğaz","boğma","boğuk","boğum","bohça","bohem","boklu","bolca","bomba","bombe","borak","boran","borat","borda","bordo","borik","borsa","boruk","boyar","boyca","boylu","boyna","boyoz","boyun","boyut","bozca","bozma","bozuk","bozum","böbür","böcek","böğür","bölen","bölge","bölme","bölük","bölüm","bölüş","bölüt","bönce","börek","böyle","branş","bravo","bronş","bronz","bröve","bucak","buçuk","budak","budun","bugün","buğra","buğur","buğuz","buhar","buhur","buket","bukle","bulak","bulgu","bulma","buluş","bulut","bunak","bunca","bunda","bunlu","bunma","burcu","burgu","burma","buruk","burun","buşon","butik","butlu","buton","buyma","buyot","buzcu","buzla","buzlu","buzul","bücür","büğet","büğlü","büken","bükme","büküç","bükük","büküm","bükün","büküş","büluğ","bünye","bürgü","bürük","bürüm","bütan","bütçe","büten","bütün","büvet","büyük","büzgü","büzme","büzük","cacık","cadde","cahil","caize","calip","camcı","camız","camia","camit","camlı","camsı","canan","canip","canlı","carlı","carta","casus","cayış","cayma","cazcı","cazip","cazlı","cebel","cebin","cebir","cedel","cedit","cedre","cehil","cehre","cehri","ceket","celal","celbe","celep","celil","celse","cemal","ceman","cemil","cemre","cenah","cenap","cenin","cenup","cepçi","cephe","ceren","ceset","cesim","cesur","cevap","cevaz","cevir","ceviz","cevvi","cezai","cezbe","cezir","cezve","cıbıl","cıcık","cıdak","cılız","cıvık","cıvma","cızık","cibin","cibre","cicik","cicim","cicoz","cidal","cidar","ciddi","ciğer","cihan","cihar","cihat","cihaz","cihet","cilve","cimri","cinai","cinas","cinci","cinli","cirim","cirit","cisim","civan","civar","cizye","conta","corum","coşku","coşma","cudam","cukka","cumba","cunda","cunta","cuşiş","cübbe","cücük","cülus","cümle","cünha","cünun","cünüp","cüret","cüruf","cürüm","cüsse","çabuk","çadır","çağla","çağma","çağrı","çakal","çakar","çaker","çakıl","çakım","çakın","çakır","çakış","çakma","çalak","çalar","çalgı","çalık","çalım","çalış","çalkı","çalma","çaltı","çamat","çamça","çamur","çanak","çancı","çandı","çanta","çapak","çapar","çapla","çaplı","çapma","çapul","çaput","çarık","çarka","çarpı","çarşı","çasar","çaşıt","çatak","çatal","çatık","çatış","çatkı","çatma","çavlı","çavma","çavun","çavuş","çayan","çaycı","çayır","çaylı","çebiç","çecik","çedik","çehre","çekek","çekel","çekem","çeker","çekiç","çekik","çekim","çekiş","çekme","çekül","çelek","çelen","çelgi","çelik","çelim","çello","çelme","çemçe","çemen","çemiç","çemiş","çenek","çenet","çengi","çepel","çeper","çepez","çepin","çerçi","çerez","çerge","çeşit","çeşme","çeşni","çetin","çevik","çevre","çevri","çeyiz","çıban","çıdam","çıfıt","çığır","çıkak","çıkan","çıkar","çıkık","çıkın","çıkış","çıkıt","çıkma","çıkra","çıktı","çınar","çıngı","çıpır","çırağ","çırak","çırpı","çıtak","çıvma","çıyan","çiçek","çifte","çiğde","çiğin","çiğit","çilek","çilli","çimek","çimen","çimme","çinko","çipil","çiriş","çiroz","çişik","çitar","çiten","çitme","çivit","çizge","çizgi","çizik","çizim","çiziş","çizme","çoban","çocuk","çoğul","çoğun","çokal","çokça","çokçu","çoklu","çolak","çolpa","çomak","çomar","çopra","çopur","çorak","çorap","çorba","çorlu","çotra","çotuk","çöğme","çöğür","çökek","çökel","çökme","çökük","çöküm","çöküş","çömçe","çömez","çömme","çöpçü","çöplü","çörek","çörkü","çörtü","çöven","çözgü","çözme","çözük","çözüm","çözüş","çubuk","çukur","çulcu","çulha","çupra","çuşka","çuval","çükür","çünkü","çürük","dadaş","dağar","dağcı","dağlı","dahil","daima","daire","dakik","dalak","dalan","dalaş","dalga","dalgı","dalış","dalız","dallı","dalma","dalsı","dalya","damak","damar","damat","damga","damla","damlı","danış","daraç","daraş","darbe","darca","dasit","datif","davar","davet","davul","davya","dayak","debbe","debil","defin","defne","degaj","değer","değil","değim","değin","değiş","değme","deist","deizm","dekan","dekar","dekor","delgi","delik","delil","delme","delta","demeç","demek","demet","demin","demir","demli","denek","denet","deney","denge","denim","deniz","denli","denme","denyo","depar","derbi","dergi","derin","derme","derun","derya","desen","deste","deşik","deşme","detay","devam","devce","devim","devir","devre","deyim","deyiş","dığan","dılak","dışık","dışkı","dibek","didar","didon","diğer","dikçe","dikeç","dikel","diken","dikey","dikim","dikiş","dikit","dikiz","dikme","dikse","dikta","dikte","dilci","dilek","dilim","diliş","dilli","dilme","dilsi","dimağ","dinar","dince","dinci","dinek","dinen","dingi","diniş","dinli","dinme","dipli","direk","diren","direy","diriğ","diril","dirim","disko","dişçi","dişil","dişli","ditme","dival","divan","divik","divit","diyar","diyet","diyez","dizek","dizel","dizem","dizge","dizgi","dizim","dizin","diziş","dizme","dobra","dogma","doğaç","doğal","doğan","doğma","doğru","doğum","doğuş","dokuz","dolak","dolam","dolap","dolar","dolay","dolgu","dolma","dolum","doluş","domur","domuz","donam","donlu","donma","donra","donuk","dorse","doruk","dorum","dosya","doygu","doyma","doyum","doyuş","dozaj","dozer","dökme","dökük","döküm","dölek","dölüt","döneç","dönek","dönel","dönem","döner","döngü","dönme","dönük","dönüm","dönüş","dönüt","döşek","döşem","döşlü","döveç","döviz","dövme","dövüş","draje","drama","duacı","dualı","dubar","duble","dudak","duhul","dulda","duluk","duman","dumur","duraç","durak","dural","durgu","durma","duruk","durum","duruş","duşak","duvak","duvar","duyar","duygu","duyma","duyum","duyuş","dübel","dübeş","düçar","düden","düdük","düğme","düğüm","düğün","dümen","dünit","dünkü","dünür","dünya","dürme","dürtü","dürüm","dürzü","düşçü","düşes","düşeş","düşey","düşkü","düşme","düşük","düşün","düşüş","düşüt","düvel","düven","düver","düyek","düyun","düzce","düzeç","düzem","düzen","düzey","düzgü","düzme","ebcet","ebeli","ebleh","ecdat","eçhel","edalı","edinç","edvar","efdal","efece","efekt","eflak","efrat","efriz","efsun","efsus","eglog","egzoz","eğlek","eğmeç","eğmek","eğrez","eğrim","ehram","ehven","ejder","ekici","ekili","eklem","ekler","ekmek","ekose","ekran","eksen","ekser","eksik","eksin","eksiz","elbet","elcik","elçek","elçim","elden","eleji","eleme","elgin","elhak","elips","ellik","elmas","elmek","elvan","elyaf","elzem","emare","emaye","emcek","emcik","emici","emlak","emlik","emmeç","emmek","emraz","emsal","emtia","emval","emzik","enayi","encam","endam","ender","eneme","enfes","engel","engin","enkaz","enlem","enöte","ensar","enser","ensiz","entel","enzim","eosen","epeyi","epope","erbap","erbaş","erbin","ercik","erdem","erden","ergen","ergin","erika","erime","erinç","erkeç","erkek","erken","erkin","erkli","erlik","ermek","ermin","ermiş","eroin","ersiz","ervah","erzak","erzel","esami","esans","esasi","esbak","esbap","eseme","esham","esire","eskiz","eslaf","eslek","esmek","esmer","esnaf","esnek","espas","espri","esrar","esrik","essah","ester","estet","esvap","eşarp","eşhas","eşkin","eşlek","eşlem","eşlik","eşmek","eşraf","eşref","eşsiz","etçik","etçil","etene","etfal","etken","etkin","etlik","etmek","etmen","etnik","etraf","etsiz","evaze","evcek","evcik","evcil","evdeş","evgin","evham","eviye","evkaf","evlat","evlek","evlik","evrak","evrat","evren","evrik","evrim","evsaf","evsel","evsin","evsiz","evvel","eylem","eylül","eytam","eyvah","eyvan","eyyam","ezani","ezber","ezgiç","ezgin","ezici","ezinç","ezmek","facia","fagot","fahiş","fahri","fahte","fahur","fakat","fakih","fakir","fakül","falan","falcı","falez","falso","falya","fanta","fanti","fanus","fanya","farad","faraş","farba","fariğ","faril","faset","fasık","fasıl","fasih","fasit","faska","fason","fatih","fauna","fayda","fazıl","fazla","fecir","fedai","fehim","fehva","fekül","felah","felek","fenci","fener","fenik","fenol","ferağ","ferah","ferda","ferde","ferih","ferik","ferli","ferma","fesat","fesih","fetha","fetih","fetiş","fetüs","fetva","fevri","feyiz","fıkıh","fıkra","fırça","fırın","fırka","fışkı","fıtık","fıtri","fiber","fidan","fidye","fifre","figan","figür","fikir","filan","filar","filet","filiz","filoz","filsi","filum","final","finiş","firak","firar","firez","firik","firma","fiske","fisto","fişek","fişka","fişli","fitçi","fitil","fitin","fitne","fitre","fiyat","fizik","flama","fleol","flora","flori","flöre","flört","fodla","fodra","fodul","fokus","folyo","fonda","fonem","forma","foroz","forsa","forte","forum","fosil","frank","frape","fresk","freze","frigo","frisa","fuaye","fuhuş","fujer","fular","fulya","funda","furya","fülüs","fünye","füsun","fütur","füzen","gabin","gabro","gabya","gadir","gafil","gafur","gaile","gaita","galat","galip","galiz","galon","galop","galoş","gamba","gamet","gamlı","gamze","garaj","garaz","garip","garoz","gasıp","gasil","gaşiy","gauss","gavot","gayda","gayet","gayrı","gayri","gayur","gayya","gazal","gazap","gazel","gazlı","gazoz","gazve","gebeş","gebre","geççe","geçek","geçen","geçer","geçim","geçiş","geçit","geçme","gedik","gedme","gelen","gelin","gelir","geliş","gelme","genel","geniş","geniz","genom","geoit","gerçi","gereç","gerek","geren","gergi","geriş","geriz","germe","getto","geven","geviş","gevme","geyik","geyşa","geziş","gezme","gıcık","gıcır","gıdık","gıdım","gıpta","gırla","gıyap","gider","gidiş","gidon","giray","girdi","giren","girim","giriş","girme","gitar","gitme","giyim","giyiş","giyit","giyme","giysi","gizem","gizil","gizli","glase","gnays","gocuk","godoş","golcü","gollü","gonca","goril","göbek","göbel","göbüt","göcen","göçer","göçme","göçük","göçüm","göçüş","göden","gödeş","göğem","göğüs","gökçe","gölek","gölet","gölge","gölük","gömme","gömük","gömüş","gömüt","göncü","gönen","gönül","gönye","görev","görgü","görme","görüm","görüş","gövde","gövek","gövel","gövem","göyme","göyük","gözcü","gözde","gözer","gözgü","gözlü","grado","grena","grizu","grogi","grosa","guano","guatr","gudde","guguk","gulaş","gulet","gurme","gurup","gurur","gusto","gusül","gübre","gübür","gücük","gücün","güçlü","güdek","güdük","güdüm","güfte","güğüm","gülcü","güleç","gülle","güllü","gülme","gülük","gülüş","gülüt","gümeç","gümül","gümüş","günah","günce","günde","güneç","güneş","güney","günlü","güpür","güreş","güruh","gütme","güveç","güven","güvez","güzaf","güzel","güzey","güzün","habbe","haber","habeş","habip","habis","hacet","hacim","hacir","haciz","haçlı","hadde","hadım","hadim","hadis","hafız","hafif","hafit","hafta","haham","hahha","haile","hakan","hakça","hakem","hakim","hakir","haklı","halas","halat","halay","halef","halel","halfa","haliç","halim","halis","halka","haluk","hamak","hamal","hamam","hamız","hamil","hamiş","hamla","hamle","hamse","hamsi","hamur","hamut","hanay","hancı","hande","hanek","hangi","hanım","hanut","hapaz","hapçı","hapis","hapşu","haraç","haram","harap","harar","harbe","harbi","harem","harım","harın","hariç","harim","harir","haris","harlı","harta","hasar","hasat","hasbi","hasep","haset","hasıl","hasım","hasır","hasis","haspa","hassa","hasse","hasta","hasut","haşat","haşıl","haşin","haşir","haşiş","haşiv","hatıl","hatır","hatif","hatim","hatip","hatmi","hatta","hatun","havai","havan","havas","havil","havlı","havlu","havra","havuç","havut","havuz","havya","havza","hayal","hayat","haybe","hayda","haydi","hayfa","hayıf","hayır","hayıt","hayız","hayli","hayta","hazan","hazar","hazcı","hazık","hazım","hazır","hazin","hazne","hecin","hedef","heder","hedik","hekim","helak","helal","helik","helis","helke","helme","helva","hemen","hempa","hemze","henüz","hepsi","herek","herif","herik","herke","hertz","herze","hesap","heves","heybe","heyet","hezel","hıdiv","hıfız","hımış","hırbo","hırka","hırlı","hısım","hışım","hışır","hıyar","hızar","hızır","hızla","hızlı","hızma","hicap","hicaz","hiciv","hicri","hiççi","hidra","hikem","hilaf","hilal","hilat","hilye","himen","hindi","hippi","hisar","hisli","hisse","hitam","hitan","hitap","hizip","hodan","hodri","hokey","hokka","hoppa","horon","horoz","horst","hoşaf","hoşça","hoşur","hotoz","hozan","hödük","höyük","hudut","hukuk","hulul","hulus","humar","humma","humor","humus","hurda","hurma","hurra","huruç","husuf","husul","husus","husye","hutbe","hutut","huylu","huzur","hücre","hücum","hükmi","hüküm","hülle","hülya","hüner","hünsa","hürle","hürya","hüsün","hüzme","hüzün","ığrıp","ıhmak","ılgar","ılgım","ılgın","ılıca","ılıma","ıltar","ırama","ırgat","ırkçı","ırmak","ıskat","ıslah","ıslak","ıslık","ısrar","ıssız","ıstar","ışıma","ışkın","ıştır","ıtlak","ıtrah","ızgın","ızrar","ibare","ibate","ibdai","iblağ","iblis","ibraz","ibret","ibrik","ibzal","icbar","icmal","içeri","içici","içkin","içlem","içlik","içmek","içrek","içsel","içsiz","içten","içyüz","idadi","idame","idare","idari","iddia","ideal","idman","idrak","idrar","ifade","iffet","ifham","iflah","iflas","ifrağ","ifrat","ifraz","ifrit","ifsat","iftar","iğdiş","iğfal","iğlik","ihale","ihata","ihbar","ihdas","ihlal","ihlas","ihmal","ihraç","ihram","ihraz","ihsan","ihsas","ihtar","ihvan","ihzar","ikame","ikbal","ikdam","ikici","ikili","iklim","ikmal","ikrah","ikram","ikrar","ikraz","iksir","ilahe","ilahi","ilave","ilbay","ilenç","ileri","ileti","ilgeç","ilhak","ilham","ilhan","ilkah","ilkel","ilkin","illet","ilmek","ilmik","ilzam","imale","imalı","imame","imbat","imbik","imdat","imece","imkan","imleç","imlik","imren","imroz","imsak","inanç","incik","incir","indis","infak","infaz","ingin","inmek","insaf","insan","inşat","intaç","intak","intan","inzal","ipçik","ipeka","ipham","iplik","ipsiz","iptal","ipucu","irade","iradi","irfan","irice","irkme","irmik","ironi","irsal","irsen","irşat","isale","ishal","islim","ismen","ismet","isnat","ispat","ispir","ispit","israf","istek","istem","ister","istif","istim","istop","isyan","işeme","işgal","işkil","işlek","işlem","işlev","işlik","işmar","işret","işsiz","iştah","işteş","işyar","itaat","iteği","ithaf","ithal","itham","itici","itila","itina","itlaf","itlik","itmam","itmek","ivedi","ivesi","ivmek","iyice","izabe","izafe","izafi","izale","izhar","izlek","izlem","izole","izzet","jarse","jeloz","jeton","jikle","jilet","joker","jokey","jüpon","kabak","kaban","kabız","kabil","kabin","kabir","kablo","kabuk","kabul","kabza","kaçak","kaçar","kaçık","kaçış","kaçlı","kaçma","kaçta","kadar","kadeh","kadem","kader","kadın","kadim","kadir","kadit","kadro","kadük","kafes","kağan","kağıt","kağnı","kahır","kahir","kahve","kaide","kaime","kakaç","kakao","kakıç","kakım","kakış","kakma","kalak","kalan","kalas","kalay","kalcı","kalça","kalem","kalfa","kalıç","kalık","kalım","kalın","kalıp","kalış","kalıt","kalma","kalya","kamçı","kamer","kamet","kamga","kamış","kamus","kanal","kanat","kanca","kanık","kanış","kanıt","kaniş","kanka","kanlı","kanma","kanon","kanto","kanun","kapak","kapan","kapış","kapik","kaplı","kapma","kaput","kapuz","karar","karga","kargı","kargo","karha","karık","karın","karış","karlı","karma","karne","karni","karst","karşı","karun","karye","kasap","kasem","kaset","kasık","kasım","kasır","kasıt","kasis","kasko","kaslı","kasma","kasnı","kasti","kaşan","kaşar","kaşık","kaşlı","katar","katık","katım","katır","katil","katkı","katlı","katma","katot","katre","kavaf","kavak","kaval","kavas","kavat","kavga","kavil","kavim","kavis","kavkı","kavuk","kavun","kavut","kavuz","kayaç","kayak","kayan","kayar","kaygı","kayık","kayın","kayıp","kayır","kayış","kayıt","kayma","kayme","kayra","kayşa","kazak","kazan","kazaz","kazık","kazıl","kazım","kazma","kebap","kebir","kebze","keder","kefal","kefek","kefen","kefil","kefir","kefne","kehle","kekeç","kekik","kekre","kelam","kelek","kelem","kelep","keler","keleş","kelik","kelle","kelli","kemal","keman","kemer","kemha","kemik","kemre","kenar","kendi","kenef","kenet","kepçe","kepek","kepez","kepir","kepme","kerde","kerem","keres","kerih","kerim","keriz","kerki","kerte","kerti","kesat","kesek","kesel","kesen","keser","kesif","kesik","kesim","kesin","kesir","kesiş","kesit","keski","kesme","kesre","keşen","keşif","keşik","keşiş","keşke","keşki","ketal","keten","keton","ketum","kevel","keyif","kıble","kıdem","kılgı","kılıç","kılıf","kılık","kılır","kılış","kıllı","kılma","kımıl","kımız","kınlı","kıpık","kıpma","kıraç","kıran","kırat","kıray","kırba","kırca","kırcı","kırık","kırım","kırkı","kırma","kısas","kısık","kısım","kısır","kısış","kısıt","kıska","kıskı","kısma","kısmi","kıssa","kışın","kışır","kışla","kıtal","kıtık","kıtır","kıvam","kıyak","kıyam","kıyas","kıygı","kıyık","kıyım","kıyın","kıyış","kıyma","kıyye","kızak","kızan","kızıl","kızış","kızma","kibar","kibir","kifaf","kikla","kiler","kilim","kilit","kiliz","killi","kilsi","kilüs","kimse","kimüs","kimya","kinci","kinik","kinin","kiniş","kinli","kiraz","kirde","kireç","kiriş","kirli","kirpi","kirve","kisve","kitap","kitin","kitle","kitre","kizir","klapa","klima","klips","klişe","kobay","kobra","koçak","koçan","koçma","kodes","kofra","koful","koğuş","kokak","koket","kokma","kokot","kokoz","kokuş","kolaj","kolan","kolay","kolcu","kolej","kolik","kolit","kollu","kolon","kolpo","kolsu","kolye","kolza","komar","kombi","komik","komot","komşu","komut","konak","konik","konma","konsa","konuk","konum","konur","konuş","konut","kopal","kopça","kopek","kopil","kopma","kopoy","kopuk","kopuz","kopya","koral","korku","korna","korno","korse","korte","koruk","korun","korza","koşaç","koşam","koşin","koşma","koşuk","koşul","koşum","koşun","koşut","kotan","koton","kotra","kovan","kovcu","kovma","kovuk","kovuş","koyak","koyar","koyma","koyun","koyut","kozak","köçek","köfte","köhne","kökçü","köken","köklü","köksü","kölük","kömbe","kömeç","kömür","kömüş","köpek","köprü","köpük","körpe","körük","kösçü","kösem","kösnü","köşek","kötek","köycü","köylü","kraça","kramp","krank","kravl","kredi","krema","kriko","kroki","krome","kroşe","kubat","kubbe","kubur","kucak","kudas","kuduz","kudüm","kukla","kulaç","kulak","kulis","kulun","kulüp","kumar","kumaş","kumcu","kumla","kumlu","kumru","kumsu","kumuç","kumul","kunda","kupes","kuple","kupon","kupür","kurak","kural","kuram","kurca","kurgu","kurma","kurna","kuron","kurul","kurum","kuruş","kurut","kurya","kurye","kusma","kusur","kuşak","kuşçu","kuşet","kuşku","kutan","kutlu","kutnu","kutsi","kutup","kutur","kuver","kuvöz","kuvve","kuytu","kuyum","kuzay","kuzen","kuzey","kuzin","kübik","küçük","küflü","küfür","kükre","külah","külçe","külek","külli","küllü","külot","külte","kümes","küncü","künde","künye","küplü","kürar","kürdi","kürek","kürit","kürsü","küskü","küsme","küspe","küsuf","küsur","küşat","küşne","küşüm","kütin","kütle","kütlü","kütör","kütük","küvet","laçın","laçka","laden","lades","ladin","lafçı","lafız","lafzi","lagar","lagün","lağım","lağıv","lahit","lahos","lahut","lahza","lakap","lakçı","lakin","lakoz","lamba","lamel","lando","lanet","lanse","largo","larva","laski","lasta","latif","lavaj","lavaş","lavta","lavuk","layık","lazer","lazım","lazut","leçek","ledün","legal","leğen","lehçe","lehim","lemis","lenfa","lento","lepra","lerze","levha","levye","leyli","lezar","leziz","lığlı","lıkır","libas","liboş","libre","lider","lifli","liken","likit","likör","liman","limbo","limit","limon","linet","linin","lipit","lipom","liret","lirik","lisan","liste","litre","livar","liyan","lizol","lizöz","lobut","lodos","logos","lojik","lokal","lokma","lokum","lonca","longa","lopur","lorta","loşça","lotus","lökoz","löpür","lüfer","lügat","lügol","lümen","lünet","lüpçü","lütuf","lüzum","maada","mabat","mabet","mabut","macun","madam","madde","maddi","madem","maden","mader","madik","madun","mafiş","mafya","magma","magri","mahal","mahfe","mahfi","mahıv","mahir","mahra","mahur","mahut","mahya","maile","majör","makak","makam","makas","makat","maket","makro","maksi","makta","maktu","makul","malak","malaz","malca","malen","malik","malta","malul","malum","malya","mambo","mamul","mamur","mamut","manas","manat","manav","manca","manda","manej","manen","manga","mango","mantı","manti","manto","mapus","maral","maraz","marda","mariz","marka","marke","marki","maron","martı","maruf","marul","maruz","marya","masaj","masal","masat","masif","maske","masnu","mason","masör","masöz","mastı","masum","masun","maşer","maşuk","matah","matbu","matem","matiz","matla","matuf","matuh","maval","maviş","mavna","mavra","mayın","mayıs","mayna","mazak","mazot","mazur","mebde","mebiz","mebni","mebus","mecal","mecaz","mecmu","mecra","medar","medet","medih","medüz","medya","meful","meğer","mehaz","mehdi","mehel","mehil","mehle","mekan","mekik","melal","melas","melce","melek","meles","meleş","melez","melik","melon","melul","melun","memat","memba","memnu","memul","memur","menfa","menfi","menşe","menus","merak","meral","meram","merci","merek","meres","meret","mermi","mersi","mesai","mesaj","mesel","mesen","mesmu","mesul","mesut","meşbu","meşin","meşru","meşum","metal","metan","metbu","metil","metin","metis","metot","metre","metro","mevdu","mevki","mevla","mevta","mevut","mevzi","mevzu","meyan","meyil","meyus","meyve","mezar","mezat","mezon","mezra","mezru","mezun","mezür","mıcır","mıgır","mıgri","mıhlı","mırra","mısır","mısra","miçel","midye","mikoz","mikro","milat","milel","milim","milis","milli","mimar","mimik","mimli","minik","minör","miraç","miras","mirat","mirim","mirza","misak","misal","misel","misil","misis","mitil","mitos","mitoz","miyar","miyav","miyaz","miyom","miyop","mizaç","mizah","mizan","mobil","model","modem","modül","moher","molas","molla","moloz","monat","monte","moral","moren","morto","moruk","motel","motif","motor","mozak","möble","mösyö","muare","mucip","mucir","mucit","mucuk","mucur","mudil","mufla","muhal","muhat","muhik","muhil","muhip","muhit","mujik","mukim","mukni","mukus","mulaj","mumcu","mumlu","mumya","munis","murat","muris","musap","musır","muska","muson","muşta","muştu","mutaf","mutat","mutlu","muylu","muzır","muzip","muzsu","mübah","müdür","müfit","müftü","mühim","mühre","mühür","müjde","mülga","mülki","mümas","mümin","münşi","mürai","mürit","mürur","müşir","müziç","müzik","nabız","nacak","naçar","naçiz","nadan","nadas","nadim","nadir","nafia","nafiz","nafta","nağme","nahak","nahır","nahif","nahiv","nahoş","nakıs","nakış","nakız","nakil","nakip","nakit","nalan","nalça","nalın","namaz","namlı","namlu","namus","nanay","nanik","narin","nasıl","nasıp","nasır","nasip","nasir","naşir","natır","natuk","natür","nazal","nazar","nazım","nazır","nazik","nazil","nazir","nazlı","nebat","nebze","necat","necip","nedbe","neden","nedim","nefer","nefes","nefha","nefir","nefis","nefiy","nehir","nehiy","nekes","nekre","nemli","nesep","nesiç","nesih","nesil","nesim","nesir","nesne","neşet","neşir","nevir","neyçe","neyse","nezif","nezih","nezir","nezle","nısıf","nicel","niçin","nifak","nihai","nihan","nikah","nikap","nikel","nimet","ninni","nipel","nisai","nisan","nisap","nispi","nişan","nitel","niyaz","niyet","nizam","nodul","nohut","nokra","nokta","nonoş","notam","noter","nöbet","nöron","nukut","numen","nurlu","nutuk","nüans","nüfus","nüfuz","nükte","nüsha","nüzul","oberj","obruk","ocuma","odacı","odalı","odeon","odsuz","oflaz","ofris","ofset","oğlak","oğlan","ojeli","okapi","okluk","oksit","oktan","oktav","okuma","okume","olası","olçum","oleik","olein","olgun","olmak","olmaz","olmuş","oluru","ombra","omlet","onama","ondan","ongen","ongun","oniks","onlar","onluk","onmak","onsuz","ontik","oosit","opera","optik","orada","oralı","orası","oraya","orcik","orfoz","organ","orgcu","orkit","orlon","orman","ortaç","ortak","ortam","ortay","ortoz","otacı","otama","otçul","otist","otizm","otlak","otluk","otsul","otsuz","ovalı","ovmaç","ovmak","oyacı","oyalı","oydaş","oylum","oymak","oynak","oynaş","ozmos","ozuga","öbürü","ödeme","ödlek","ödünç","öğlen","öğrek","öksüz","ölçek","ölçer","ölçme","ölçüm","ölçün","ölçüş","ölçüt","ölgün","ölmek","ölmez","ölmüş","öncel","öncül","önder","öneri","öneze","önlem","önlük","önsel","öpmek","örcin","ördek","öreke","örgen","örgün","örgüt","örmek","örnek","örtme","örtük","örtüş","örücü","örülü","öteki","ötmek","ötücü","ötürü","övmek","övücü","övünç","özdek","özden","özdeş","özeme","özenç","özeni","özerk","özgül","özgün","özgür","özlem","özlük","öznel","özsel","pabuç","paçal","paçoz","padok","pafta","pagan","pahal","paket","palan","palas","palaz","palet","palto","pampa","pamuk","panda","panel","panik","papak","papaz","papel","paraf","parça","parka","parke","parpa","parsa","parti","parya","pasaj","pasak","pasif","paslı","pasör","pasta","patak","paten","patik","paunt","payan","payda","payen","payet","paylı","pazar","pazen","peçiç","pedal","peder","pekçe","pelin","pelit","pelte","pelür","pelüş","pembe","pençe","penes","pengö","penis","pense","penye","perde","peren","perki","perma","permi","peron","peruk","perva","pesek","pesüs","peşin","peşli","petek","peyda","peyke","pıhtı","pınar","pırpı","pırtı","pısma","pigme","pikaj","pikap","piket","pilav","piliç","pilli","pilot","pinel","pines","pinti","pipet","pirit","pisik","pisin","pişek","pişik","pişim","pişme","pişti","piton","piyan","piyaz","piyes","piyon","pizza","plaka","plase","plati","plato","plaza","plöra","poker","polar","polat","polen","polip","polis","polka","pomat","pompa","ponje","ponza","popçu","porno","porte","porto","posta","poşet","potas","potin","potuk","potur","poyra","pöçük","prafa","prens","prese","print","proje","prova","pruva","pudra","pufla","pulcu","pullu","puluç","pumba","punto","pusat","puset","puslu","pusma","pünez","püren","pürüz","püsür","pütür","rabıt","racon","radar","radde","radon","radyo","rafit","rafya","ragbi","rahat","rahim","rahip","rahle","rahne","rakam","raket","rakım","rakik","rakip","rakit","rakor","rakun","ralli","ramak","rambo","rampa","randa","ranza","rapor","rasat","rasıt","raspa","ratıp","raunt","rayiç","reaya","rebap","recep","recim","reçel","redif","refah","refik","refüj","rehin","rejim","rekiz","rekor","remel","remil","remiz","rende","resen","resif","resim","resmi","resul","reşit","reşme","revaç","revak","revan","revir","reviş","reybi","reyon","rezil","rızık","rical","ricat","rimel","ringa","ritim","riyal","robot","rodaj","rodeo","roket","rolcü","roman","rosto","rotil","rotor","rozet","röfle","rögar","rötar","rötuş","rubai","ruble","rugan","ruhen","ruhlu","rujlu","rulet","rumba","rumuz","runik","rutin","rüesa","rükün","rüküş","rüsum","rüsup","rüsva","rütbe","rüyet","sabah","saban","sabık","sabır","sabit","sabuh","sabun","sabur","saçak","saçık","saçış","saçlı","saçma","sadak","sadet","sadık","sadır","sadik","sadme","safça","safer","safha","safir","safra","sagar","sağcı","sağım","sağın","sağır","sağma","sağrı","sahaf","sahan","sahih","sahil","sahip","sahne","sahra","sahre","sahte","sahur","saika","sakaf","sakak","sakal","sakar","sakat","sakın","sakıt","sakız","sakil","sakim","sakin","sakit","saklı","saksı","salah","salak","salam","salaş","salat","salcı","salça","salep","salgı","salık","salik","salim","salip","sallı","salma","salon","saloz","salpa","salsa","salta","salto","salvo","salya","saman","samba","samsa","samur","samut","sanal","sanat","sancı","sanem","sangı","sanık","sanki","sanlı","sanma","sanrı","sapak","sapan","sapık","sapış","sapkı","saplı","sapma","saraç","sarak","sarat","saray","sargı","sarık","sarım","sarış","sarig","sarih","sarma","sarpa","sarpi","saten","sathi","satıh","satım","satın","satır","satış","satir","satma","sauna","savak","savan","savaş","savat","savca","savcı","savla","savma","sayaç","sayfa","saygı","sayha","sayım","sayın","sayış","sayma","sayrı","sazak","sazan","sazcı","sazlı","seans","sebat","sebep","sebil","sebze","secde","seçal","seçik","seçim","seçiş","seçki","seçme","sedef","sedir","sedye","sefer","sefih","sefil","sefir","seher","sehim","sehiv","sehpa","sekel","sekiş","sekiz","sekme","seksi","sekte","selam","selef","selek","selen","selim","selis","selva","selvi","semah","semai","seman","semen","semer","semih","semiz","sence","sende","senek","senet","senir","senit","sepek","sepet","sepya","serak","serap","serçe","seren","sergi","serim","serin","seriş","serme","serum","servi","sesçi","sesli","seter","setik","setir","setre","sevap","sevda","sever","sevgi","sevim","seviş","sevme","seyek","seyir","seyis","seyit","sezgi","seziş","sezme","sezon","sıcak","sıçan","sıçma","sıfat","sıfır","sığın","sığır","sığla","sığma","sıhhi","sıhri","sıkça","sıkım","sıkıt","sıkma","sımak","sınai","sınav","sındı","sınıf","sınık","sınır","sınma","sırat","sırça","sırık","sırım","sırlı","sırma","sıska","sıtma","sıvık","sıyga","sıygı","sızak","sızış","sızma","sicil","sicim","sidik","sifin","sifon","sigar","siğil","sihir","sikke","silah","silaj","silgi","silik","silis","siliş","silki","sille","silme","simge","simit","simya","sinek","sinik","sinir","siniş","sinle","sinme","sinsi","sinüs","siper","sipsi","siren","sirer","sirke","sirmo","siroz","sirto","sisli","sitem","sitil","sivil","sivri","siyah","siyak","siyek","siyer","siyme","sizce","sizde","skala","sking","slayt","sofra","softa","soğan","soğuk","sokak","soket","sokma","sokra","sokum","sokur","sokuş","solak","solcu","solma","soluk","soluş","somak","somon","somun","somut","somya","sonar","sonat","sonda","sonlu","sonra","sonuç","sorgu","sorit","sorma","sorti","sorum","sorun","sosis","soyka","soylu","soyma","soyuş","soyut","söğüş","söğüt","sökel","sökme","sökük","söküm","sökün","söküş","sölom","sönme","sönük","sönüm","söven","sövgü","sövme","sövüş","sözce","sözcü","sözde","sözel","sözlü","spazm","sperm","sprey","stant","statü","steno","stent","stilo","streç","stres","suare","subay","subra","subye","sucuk","sucul","suçlu","sudak","sudan","sufle","sukut","sulak","sulta","suluk","sumak","sunak","sungu","sunma","sunta","sunum","sunuş","suoku","supap","surat","suret","susak","susam","susku","susma","susta","susuş","susuz","suvat","suyuk","sübek","sübut","sübye","sücut","süfli","sükse","süluk","sülük","sülün","sülüs","sümek","sümen","sümük","süngü","sünme","süper","sürat","süreç","sürek","sürfe","sürgü","sürme","sürre","sürur","sürüm","sürüş","süsen","süslü","süsme","sütçü","sütlü","sütre","sütsü","sütun","süven","süyek","süyüm","süzek","süzgü","süzme","süzük","şaban","şafak","şaful","şahap","şahım","şahıs","şahin","şahit","şahne","şahsi","şaibe","şaire","şakak","şakul","şalak","şamar","şamil","şanlı","şapçı","şapel","şapka","şaplı","şarap","şarkı","şarpi","şaryo","şaşaa","şaşma","şataf","şatır","şavul","şayak","şayan","şayet","şayia","şayka","şebek","şedde","şedit","şefik","şehir","şehit","şehla","şekel","şeker","şekil","şekva","şelek","şemse","şepit","şeran","şeref","şerha","şerif","şerik","şerir","şerit","şetim","şıpka","şırak","şifon","şifre","şilem","şilep","şilin","şilte","şimal","şimdi","şinik","şirin","şişek","şişko","şişme","şoför","şopar","şoset","şoson","şoven","şölen","şömiz","şöyle","şuara","şubat","şunca","şunda","şurup","şükür","şümul","şüphe","tabak","taban","tabii","tabip","tabir","tabla","tablo","tabur","tabut","tabya","tacil","tacir","taciz","taçlı","tadat","tadım","tadil","tafra","tafta","tahıl","tahin","tahra","tahta","takas","takat","takım","takim","takip","takke","takla","takma","takoz","taksa","taksi","takti","takva","talak","talan","talaş","talaz","talep","talih","talik","talil","talim","talip","tamah","tamam","tamik","tamim","tamir","tanen","tango","tanık","tanım","tanış","tanıt","tanin","tanrı","tapan","tapış","tapir","tapma","tapon","taraf","tarak","taraş","taraz","taret","tarım","tarif","tarih","tarik","tariz","tarla","tartı","tasar","tasdi","tasım","tasma","tasni","taşçı","taşıl","taşım","taşıt","taşlı","taşma","taşra","taşsı","tatar","tatil","tatlı","tatma","tavaf","tavan","tavcı","tavır","tavik","taviz","tavla","tavlı","tavuk","tavus","tayfa","tayga","tayın","tayin","tayip","tazim","tazip","taziz","teali","teati","tebaa","teber","tecil","tecim","tedai","tedip","teğet","tehir","teizm","tekçi","tekel","teker","tekil","tekin","tekir","tekit","tekke","tekli","tekme","tekne","tekst","telaş","telef","telek","telem","teles","telif","telin","telis","telli","telsi","telve","temas","temek","temel","temin","temiz","tempo","tenge","tenha","tenis","tenor","tente","tenya","teori","tepik","tepir","tepiş","tepke","tepki","tepme","tepsi","teras","terbi","terek","teres","terfi","terim","terki","terli","terme","terör","terzi","tesir","tesis","tesit","tesri","testi","teşci","teşne","teşri","teşyi","tetik","tetir","tevdi","tevek","tevil","tevki","tevsi","tevzi","teyel","teyit","teyze","tezat","tezce","tezek","tezli","tıbbi","tıfıl","tıkaç","tıkım","tıkır","tıkız","tıkma","tımar","tınaz","tınma","tıpkı","tırak","tıraş","tırık","tırıl","tırıs","tifüs","tikel","tilki","timüs","tiner","tipik","tiraj","tiran","tirat","tirit","tiriz","tirle","tirsi","tirşe","titan","titiz","tohum","tokaç","tokat","toklu","tokuz","tokyo","tolga","tomak","tomar","tonaj","toner","tonga","tonik","tonoz","topaç","topak","topal","topaz","topçu","topik","topla","toplu","topuk","topur","toput","topuz","torak","torba","torik","torna","tortu","torum","torun","tosun","total","totem","toyca","toycu","toyga","tozan","tozlu","törel","tören","törpü","tövbe","tözel","trafo","trake","trans","tranş","trata","trias","triko","tromp","tröst","tufan","tugay","tuğcu","tuğla","tuğlu","tuğra","tuhaf","tuluk","tulum","tulup","tuman","tumba","tunik","turaç","turba","turbo","turfa","turna","turne","turno","turşu","turta","tutaç","tutak","tutam","tutar","tutku","tutma","tutuk","tutum","tutuş","tutya","tuval","tuyuğ","tuzak","tuzcu","tuzla","tuzlu","tuzsu","tüfek","tümce","tümel","tümen","tümör","tümür","tünek","tünel","tünme","tüpçü","tüplü","türap","türbe","türel","türev","türkü","türlü","türüm","tütme","tütsü","tütün","tüvit","tüylü","tüyme","tüzel","tüzük","tvist","ucube","uçarı","uçkun","uçkur","uçmak","uçman","uçsuz","uçucu","uğrak","uğraş","uğrun","ukala","uknum","ulama","ulema","ulufe","uluma","umacı","ummak","umman","umumi","unluk","unsur","unvan","urgan","usanç","usare","uskur","ussal","uşkun","uşşak","utanç","utmak","uyarı","uygar","uygun","uyluk","uymak","uymaz","uyruk","uysal","uyuma","uzama","uzlet","uzluk","uzman","ücret","üçgen","üçgül","üçler","üçlük","üçtaş","üdeba","üfleç","üğrüm","ülfet","ülger","ülser","ümera","ümmet","ümran","ündeş","ünite","ünlem","ünsüz","üreme","üremi","ürkek","ürkme","ürküş","ürüme","üryan","üsera","üsküf","üslup","üstat","üstel","üstlü","üstün","üşenç","üşmek","üşüme","ütmek","ütücü","ütülü","üzere","üzeri","üzgün","üzlük","üzmek","üzücü","üzünç","vacip","vagon","vahim","vahit","vahiy","vahşi","vakar","vakfe","vakıa","vakıf","vakit","vakum","vakur","valiz","valör","vapur","varak","varan","varda","vargı","varış","varil","varis","varit","varma","varoş","varta","vasat","vasıf","vasıl","vaşak","vatan","vatka","vatoz","vazıh","vebal","vecih","veciz","veçhe","vedia","vefat","vehim","vekil","velet","velev","velur","velut","verdi","verem","verev","vergi","verim","veriş","verit","verme","vezin","vezir","vezne","vıcık","video","vigla","villa","viraj","viran","virüs","visal","viski","vişne","vites","vitir","viyak","viyol","vizon","vizör","vokal","volan","volta","vonoz","votka","voyvo","vukuf","vulva","vuraç","vurgu","vurma","vuruk","vuruş","vusul","vuzuh","vücut","vürut","vüsat","yaban","yabgu","yafta","yağar","yağcı","yağır","yağış","yağız","yağlı","yağma","yahey","yahni","yahşi","yahut","yakım","yakın","yakış","yakıt","yakin","yakma","yakut","yalak","yalan","yalaz","yalım","yalın","yalız","yalpa","yalpı","yamaç","yamak","yaman","yamçı","yamuk","yanak","yanal","yanay","yancı","yangı","yanık","yanış","yanıt","yankı","yanlı","yanma","yansı","yapak","yapay","yapık","yapım","yapış","yapıt","yapma","yarar","yaraş","yarda","yarga","yargı","yarık","yarım","yarın","yarış","yarka","yarma","yasak","yasal","yaslı","yasma","yassı","yaşam","yaşıt","yaşlı","yatak","yatay","yatçı","yatık","yatım","yatır","yatış","yatma","yatsı","yatuk","yavan","yavaş","yaver","yavru","yavsı","yavuz","yayan","yaygı","yayık","yayım","yayın","yayış","yayla","yaylı","yayma","yazar","yazgı","yazık","yazım","yazın","yazış","yazıt","yazma","yedek","yediz","yedme","yeğen","yeğin","yeğni","yekta","yeleç","yelek","yelin","yelli","yelme","yelve","yemci","yemek","yemin","yemiş","yenge","yengi","yenik","yenli","yenme","yerel","yerey","yergi","yerli","yerme","yeşil","yeşim","yeter","yetik","yetim","yetke","yetki","yetme","yevmi","yeygi","yezit","yığın","yığış","yığma","yıkık","yıkım","yıkış","yıkma","yılan","yılgı","yılık","yılkı","yılma","yırık","yiğit","yirik","yirmi","yitik","yitim","yitme","yivli","yiyim","yiyiş","yobaz","yoğun","yokçu","yoksa","yokuş","yolak","yolcu","yollu","yolma","yoluk","yonca","yonga","yonma","yontu","yorga","yorma","yortu","yorum","yosma","yosun","yönlü","yörük","yudum","yufka","yukaç","yulaf","yular","yumak","yumma","yumru","yumuk","yunak","yunma","yunus","yurdu","yutak","yutma","yutum","yuvak","yuvar","yuvgu","yükçü","yüklü","yüküm","yükün","yülgü","yülük","yünlü","yürek","yürük","yüsrü","yüzde","yüzer","yüzey","yüzlü","yüzme","yüzük","yüzüş","zabıt","zabit","zafer","zağar","zağcı","zağlı","zahir","zahit","zalim","zaman","zamir","zamlı","zamme","zanka","zanlı","zarar","zarcı","zarif","zarsı","zarta","zaten","zayıf","zeban","zebra","zebun","zecir","zefir","zehap","zehir","zeker","zelil","zelve","zemin","zenci","zenne","zerde","zerre","zeval","zevat","zevce","zeyil","zıbın","zıhlı","zımba","zımni","zıpır","zıpka","zırva","zifaf","zifin","zifir","zifos","zigon","zigot","zihaf","zihin","zikir","zilli","zimmi","zinde","zirai","zirve","ziyan","zloti","zorba","zorca","zorgu","zorla","zorlu","zuhur","zulüm","zurna","zübde","zühul","zülal","zülüf","zümre","züppe","zürra","züyuf"];
+
+const ROWS = 6;
+const COLS = 5;
+const TR = 'tr-TR';
+const STATS_KEY = 'kelimece_stats_v1';
+
+const KEY_ROWS = [
+  ['Q','W','E','R','T','Y','U','I','O','P','Ğ','Ü'],
+  ['A','S','D','F','G','H','J','K','L','Ş','İ'],
+  ['ENTER','Z','X','C','V','B','N','M','Ö','Ç','BACK']
+];
+const LETTERS = new Set(KEY_ROWS.flat().filter(k => k !== 'ENTER' && k !== 'BACK'));
+const VALID = new Set(VALID_WORDS);
+ANSWERS.forEach(w => VALID.add(w));
+
+const trLower = ch => ch.toLocaleLowerCase(TR);
+const trUpper = ch => ch.toLocaleUpperCase(TR);
+const upperWord = w => w.toLocaleUpperCase(TR);
+
+const $ = sel => document.querySelector(sel);
+
+let board, keyboard, feedback, toastEl, confettiEl;
+let helpOverlay, statsOverlay, resultOverlay;
+let answer = '';
+let guesses = [];
+let current = [];
+let gameOver = false;
+let revealing = false;
+let wonGame = false;
+let statsSaved = false;
+let gameId = 0;
+let toastTimer = 0;
+const keyEls = new Map();
+
+document.addEventListener('DOMContentLoaded', init);
+
+function init(){
+  board = $('#board');
+  keyboard = $('#keyboard');
+  feedback = $('#feedback');
+  toastEl = $('#toast');
+  confettiEl = $('#confetti');
+  helpOverlay = $('#helpOverlay');
+  statsOverlay = $('#statsOverlay');
+  resultOverlay = $('#resultOverlay');
+
+  buildBoard();
+  buildKeyboard();
+  bindEvents();
+  $('#wordCount').textContent = `${ANSWERS.length.toLocaleString(TR)} kelime havuzu`;
+  $('#poolInfo').textContent = `${ANSWERS.length.toLocaleString(TR)} kelime · ${VALID.size.toLocaleString(TR)} geçerli tahmin`;
+  newGame(true);
+}
+
+/* ---------------- Tahta ve klavye ---------------- */
+function buildBoard(){
+  const frag = document.createDocumentFragment();
+  for (let r = 0; r < ROWS; r++){
+    for (let c = 0; c < COLS; c++){
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.setAttribute('role', 'gridcell');
+      tile.dataset.row = String(r);
+      tile.dataset.col = String(c);
+      frag.appendChild(tile);
+    }
+  }
+  board.appendChild(frag);
+}
+
+function buildKeyboard(){
+  KEY_ROWS.forEach(row => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'key-row';
+    row.forEach(k => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'key';
+      btn.dataset.key = k;
+      if (k === 'ENTER'){
+        btn.classList.add('wide');
+        btn.textContent = 'GİR';
+        btn.setAttribute('aria-label', 'Tahmini gönder');
+      } else if (k === 'BACK'){
+        btn.classList.add('wide');
+        btn.textContent = '⌫';
+        btn.setAttribute('aria-label', 'Son harfi sil');
+      } else {
+        btn.textContent = k;
+        btn.setAttribute('aria-label', `${k} harfi`);
+        keyEls.set(k, btn);
+      }
+      btn.addEventListener('click', () => {
+        btn.blur();
+        if (anyOverlayOpen()) return;
+        if (k === 'ENTER') submitGuess();
+        else if (k === 'BACK') removeLetter();
+        else addLetter(k);
+      });
+      rowEl.appendChild(btn);
+    });
+    keyboard.appendChild(rowEl);
+  });
+}
+
+function tileAt(row, col){
+  return board.children[row * COLS + col];
+}
+
+/* ---------------- Olaylar ---------------- */
+function bindEvents(){
+  $('#helpBtn').addEventListener('click', e => { e.currentTarget.blur(); openHelp(); });
+  $('#statsBtn').addEventListener('click', e => { e.currentTarget.blur(); openStats(); });
+  $('#newBtn').addEventListener('click', e => { e.currentTarget.blur(); newGame(); });
+  $('#playAgainBtn').addEventListener('click', () => newGame());
+  $('#shareBtn').addEventListener('click', shareResult);
+
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const overlay = btn.closest('.overlay');
+      if (overlay) overlay.hidden = true;
+    });
+  });
+
+  [helpOverlay, statsOverlay].forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) overlay.hidden = true;
+    });
+  });
+
+  document.addEventListener('keydown', handleKeydown);
+}
+
+function anyOverlayOpen(){
+  return !helpOverlay.hidden || !statsOverlay.hidden || !resultOverlay.hidden;
+}
+
+function handleKeydown(e){
+  if (anyOverlayOpen()){
+    if (e.key === 'Escape'){
+      helpOverlay.hidden = true;
+      statsOverlay.hidden = true;
+    }
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+  if (e.target && e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')){
+    return; // odaklı butonun kendi davranışı çalışsın
+  }
+
+  if (e.key === 'Enter'){
+    e.preventDefault();
+    submitGuess();
+    return;
+  }
+  if (e.key === 'Backspace'){
+    e.preventDefault();
+    removeLetter();
+    return;
+  }
+  if (e.key.length === 1){
+    const up = trUpper(e.key);
+    if (LETTERS.has(up)){
+      e.preventDefault();
+      addLetter(up);
+    }
+  }
+}
+
+/* ---------------- Oyun akışı ---------------- */
+function newGame(silent = false){
+  gameId++;
+  answer = pickAnswer();
+  guesses = [];
+  current = [];
+  gameOver = false;
+  revealing = false;
+  wonGame = false;
+  statsSaved = false;
+
+  resetBoard();
+  resetKeyboard();
+
+  feedback.textContent = '6 deneme hakkın var';
+  feedback.style.color = '';
+  helpOverlay.hidden = true;
+  statsOverlay.hidden = true;
+  resultOverlay.hidden = true;
+
+  if (!silent) toast('Yeni kelime hazır');
+}
+
+function pickAnswer(){
+  let idx = Math.floor(Math.random() * ANSWERS.length);
+  if (ANSWERS.length > 1 && ANSWERS[idx] === answer){
+    idx = (idx + 1 + Math.floor(Math.random() * (ANSWERS.length - 1))) % ANSWERS.length;
+  }
+  return ANSWERS[idx];
+}
+
+function resetBoard(){
+  Array.from(board.children).forEach(tile => {
+    tile.textContent = '';
+    tile.className = 'tile';
+    tile.style.animationDelay = '';
+  });
+}
+
+function resetKeyboard(){
+  keyEls.forEach(el => {
+    el.classList.remove('correct', 'present', 'absent');
+    delete el.dataset.state;
+  });
+}
+
+function addLetter(letter){
+  if (gameOver || revealing) return;
+  if (current.length >= COLS){
+    toast('En fazla 5 harf girebilirsin');
+    return;
+  }
+  const row = guesses.length;
+  const col = current.length;
+  current.push(letter);
+  const tile = tileAt(row, col);
+  tile.textContent = letter;
+  tile.classList.add('filled', 'pop');
+  window.setTimeout(() => tile.classList.remove('pop'), 180);
+}
+
+function removeLetter(){
+  if (gameOver || revealing || current.length === 0) return;
+  const row = guesses.length;
+  const col = current.length - 1;
+  current.pop();
+  const tile = tileAt(row, col);
+  tile.textContent = '';
+  tile.classList.remove('filled', 'pop', 'flip', 'shake', 'correct', 'present', 'absent');
+}
+
+function submitGuess(){
+  if (gameOver || revealing) return;
+
+  if (current.length !== COLS){
+    toast('5 harfli bir kelime gir');
+    shakeRow(guesses.length);
+    return;
+  }
+
+  const letters = current.slice();
+  const word = letters.map(trLower).join('');
+
+  if (!VALID.has(word)){
+    toast('Bu kelime sözlükte yok');
+    shakeRow(guesses.length);
+    return;
+  }
+
+  const row = guesses.length;
+  const states = evaluate(word, answer);
+  const gid = gameId;
+
+  guesses.push({ letters, word, states });
+  current = [];
+  revealing = true;
+
+  for (let i = 0; i < COLS; i++){
+    const tile = tileAt(row, i);
+    tile.textContent = letters[i];
+    tile.classList.add('filled');
+    tile.style.animationDelay = `${i * 120}ms`;
+    tile.classList.add('flip');
+
+    window.setTimeout(() => {
+      if (gid !== gameId) return;
+      tile.classList.add(states[i]);
+      paintKey(letters[i], states[i]);
+    }, 250 + i * 120);
+  }
+
+  const total = 250 + (COLS - 1) * 120 + 260;
+  window.setTimeout(() => {
+    if (gid !== gameId) return;
+    revealing = false;
+    const won = word === answer;
+    if (won){
+      finishGame(true, gid);
+    } else if (row === ROWS - 1){
+      finishGame(false, gid);
+    } else {
+      const left = ROWS - guesses.length;
+      feedback.textContent = `${left} hakkın kaldı`;
+      feedback.style.color = left <= 2 ? 'var(--yellow)' : '';
+    }
+  }, total);
+}
+
+function evaluate(guess, ans){
+  const result = Array(COLS).fill('absent');
+  const counts = Object.create(null);
+  for (const ch of ans) counts[ch] = (counts[ch] || 0) + 1;
+
+  for (let i = 0; i < COLS; i++){
+    if (guess[i] === ans[i]){
+      result[i] = 'correct';
+      counts[guess[i]]--;
+    }
+  }
+  for (let i = 0; i < COLS; i++){
+    if (result[i] === 'correct') continue;
+    if (counts[guess[i]] > 0){
+      result[i] = 'present';
+      counts[guess[i]]--;
+    }
+  }
+  return result;
+}
+
+function paintKey(letter, state){
+  const el = keyEls.get(letter);
+  if (!el) return;
+  const order = { absent: 0, present: 1, correct: 2 };
+  const prev = el.dataset.state;
+  if (!prev || order[state] > order[prev]){
+    el.classList.remove('absent', 'present', 'correct');
+    el.classList.add(state);
+    el.dataset.state = state;
+  }
+}
+
+function shakeRow(row){
+  for (let c = 0; c < COLS; c++){
+    const tile = tileAt(row, c);
+    if (!tile) continue;
+    tile.classList.remove('shake');
+    void tile.offsetWidth;
+    tile.classList.add('shake');
+    window.setTimeout(() => tile.classList.remove('shake'), 430);
+  }
+}
+
+function finishGame(won, gid){
+  gameOver = true;
+  wonGame = won;
+  feedback.textContent = won ? 'Bildin! 🎉' : 'Bu sefer olmadı';
+  feedback.style.color = won ? 'var(--green-light)' : 'var(--muted)';
+
+  if (!statsSaved){
+    saveResult(won);
+    statsSaved = true;
+  }
+
+  window.setTimeout(() => {
+    if (gid !== gameId) return;
+    showResult(won);
+    if (won) burstConfetti();
+  }, 380);
+}
+
+/* ---------------- İstatistikler ---------------- */
+function defaultStats(){
+  return { played: 0, wins: 0, streak: 0, maxStreak: 0, dist: [0, 0, 0, 0, 0, 0] };
+}
+
+function loadStats(){
+  try {
+    const raw = localStorage.getItem(STATS_KEY);
+    if (!raw) return defaultStats();
+    const parsed = JSON.parse(raw);
+    const base = defaultStats();
+    return {
+      ...base,
+      ...parsed,
+      dist: Array.isArray(parsed.dist) && parsed.dist.length === 6 ? parsed.dist : base.dist
+    };
+  } catch (err){
+    return defaultStats();
+  }
+}
+
+function saveStats(stats){
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch (err){ /* gizli mod olabilir */ }
+}
+
+function saveResult(won){
+  const stats = loadStats();
+  stats.played++;
+  if (won){
+    stats.wins++;
+    stats.streak++;
+    stats.maxStreak = Math.max(stats.maxStreak, stats.streak);
+    const idx = Math.max(0, Math.min(5, guesses.length - 1));
+    stats.dist[idx]++;
+  } else {
+    stats.streak = 0;
+  }
+  saveStats(stats);
+}
+
+function openStats(){
+  const stats = loadStats();
+  const pct = stats.played ? Math.round((stats.wins / stats.played) * 100) : 0;
+
+  $('#statsGrid').innerHTML = [
+    ['Oyun', stats.played],
+    ['Kazanma', `%${pct}`],
+    ['Seri', stats.streak],
+    ['En iyi', stats.maxStreak]
+  ].map(([label, value]) =>
+    `<div class="stat"><b>${value}</b><span>${label}</span></div>`
+  ).join('');
+
+  const max = Math.max(1, ...stats.dist);
+  $('#distList').innerHTML = stats.dist.map((count, idx) => {
+    const width = count === 0 ? 0 : Math.max(8, Math.round((count / max) * 100));
+    return `<div class="dist-row">
+      <span>${idx + 1}</span>
+      <div class="dist-track"><span class="dist-bar" style="width:${width}%"></span></div>
+      <span class="dist-c">${count}</span>
+    </div>`;
+  }).join('');
+
+  statsOverlay.hidden = false;
+}
+
+/* ---------------- Sonuç ve paylaşım ---------------- */
+function showResult(won){
+  const attempts = guesses.length;
+  let emoji, title, text;
+
+  if (won){
+    const titles = ['Tek seferde!', 'Muhteşem!', 'Harika!', 'Çok iyi!', 'Yaklaştın!', 'Son anda!'];
+    const emojis = ['🏆', '🌟', '🎉', '👏', '🔥', '🥳'];
+    const idx = Math.max(0, Math.min(5, attempts - 1));
+    emoji = emojis[idx];
+    title = titles[idx];
+    text = `${attempts} denemede bildin.`;
+    const stats = loadStats();
+    if (stats.streak > 1) text += ` Seri: ${stats.streak} 🔥`;
+  } else {
+    emoji = '💡';
+    title = 'Bu sefer olmadı';
+    text = '6 deneme doldu. Bir dahaki sefere!';
+  }
+
+  $('#resultEmoji').textContent = emoji;
+  $('#resultTitle').textContent = title;
+  $('#resultText').textContent = text;
+  $('#answerTiles').innerHTML = Array.from(answer)
+    .map(ch => `<span class="at">${upperWord(ch)}</span>`)
+    .join('');
+  $('#answerTiles').setAttribute('aria-label', `Gizli kelime: ${upperWord(answer)}`);
+
+  resultOverlay.hidden = false;
+}
+
+function buildShareText(){
+  const date = new Date().toLocaleDateString(TR, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const score = wonGame ? `${guesses.length}/6` : 'X/6';
+  const emoji = { correct: '🟩', present: '🟨', absent: '⬛' };
+  const grid = guesses.map(g => g.states.map(s => emoji[s]).join('')).join('\n');
+  return `KELİMECE ${date}\n${score}\n\n${grid}`;
+}
+
+async function shareResult(){
+  const text = buildShareText();
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch (err){
+    ok = false;
+  }
+  if (!ok) ok = fallbackCopy(text);
+  toast(ok ? 'Sonuç panoya kopyalandı' : 'Kopyalanamadı, tekrar dene');
+}
+
+function fallbackCopy(text){
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '0';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (err){
+    return false;
+  }
+}
+
+/* ---------------- Yardım, toast, konfeti ---------------- */
+function openHelp(){
+  helpOverlay.hidden = false;
+}
+
+function toast(message){
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 1900);
+}
+
+function burstConfetti(){
+  const colors = ['#2fbf71', '#4ade8a', '#e2b33c', '#f3ca5e', '#e8eef7', '#38bdf8'];
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < 54; i++){
+    const piece = document.createElement('i');
+    piece.style.left = `${Math.random() * 100}%`;
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.width = `${6 + Math.random() * 7}px`;
+    piece.style.height = `${9 + Math.random() * 9}px`;
+    piece.style.animationDelay = `${Math.random() * 0.35}s`;
+    piece.style.animationDuration = `${1.5 + Math.random() * 1.2}s`;
+    piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+    frag.appendChild(piece);
+  }
+  confettiEl.appendChild(frag);
+  window.setTimeout(() => { confettiEl.innerHTML = ''; }, 3400);
+}
+</script>
+</body>
+</html>
